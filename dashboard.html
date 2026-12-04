@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <title>Dashboard \/ BioChar-Guard</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/x-icon" href="pictures/icons8-leaf-94.ico">
+  <link rel="stylesheet" href="home.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+</head>
+
+<body>
+
+    <header class="bar">
+        <div class="wrap">
+            <span class="brand"><span class="mark" aria-hidden="true"></span><span><strong>BioChar-Guard</strong><small>Soil restoration telemetry</small></span></span>
+        <button id="logout-btn" class="btn" type="button">Log out</button>
+        </div>
+    </header>
+
+    <main class="wrap page">
+    <section class="intro">
+      <div>
+        <p id="sensor-line" class="sensor" data-state="pending">
+          <span class="dot" aria-hidden="true"></span>
+          <span id="sensor-text">Field sensor 1, University of Ghana sector: connecting..</span>
+        </p>
+        <h1>Farm soil status</h1>
+        <p id="updated" class="muted">Waiting for the first reading.</p>
+      </div>
+      <button id="refresh-btn" class="btn primary" type="button">Refresh readings</button>
+    </section>
+
+    <section id="verdict" class="verdict" data-state="pending" aria-live="polite">
+      <h2 id="verdict-title">Waiting for data..</h2>
+      <p id="verdict-text">Soil advice appears here once the sensor reports.</p>
+    </section>
+
+    <section class="readings" aria-labelledby="readings-title">
+      <h2 id="readings-title">Current readings</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">Measurement</th><th scope="col">Reading</th><th scope="col">Expected</th><th scope="col">Status</th></tr>
+          </thead>
+          <tbody id="readings" data-fresh="false"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="chart-title">
+      <div class="chart-head">
+        <div>
+          <h2 id="chart-title">Trend</h2>
+          <p class="muted">Most recent readings from the field sensor.</p>
+        </div>
+        <div id="chart-tabs" class="seg" role="group" aria-label="Choose measurement to plot"></div>
+      </div>
+      <div class="chart"><canvas id="trend-chart" role="img" aria-label="Line chart of recent sensor readings"></canvas></div>
+    </section>
+  </main>
+
+  <footer class="site"><div class="wrap"><span>BioChar-Guard Agric System, 2026</span></div></footer>
+
+  <script src="dashboard.js"></script>
+
+</body>
+
+</html>

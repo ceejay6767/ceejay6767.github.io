@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login \/ BioChar-Guard Telemetry Portal</title>
+  <link rel="icon" type="image/x-icon" href="pictures/icons8-leaf-94.ico">
+  <link rel="stylesheet" href="home.css">
+  <script src="login.js" defer></script>
+</head>
+<body>
+
+  <header class="bar" id="header-nav">
+    <div class="wrap">
+      <a href="home.html" class="brand"><span class="mark" aria-hidden="true"></span><span><strong>BioChar-Guard</strong></span></a>
+      <nav class="nav"><a href="home.html">Back to Home</a></nav>
+    </div>
+  </header>
+
+  <main class="center">
+    <div id="auth-card" class="panel">
+      <h1>Portal Access</h1>
+      <p class="muted">Enter researcher credentials to view live field data.</p>
+
+      <div id="error-alert" class="notice" role="alert" hidden>
+        Invalid credentials. Use <strong>admin</strong> / <strong>biochar2026</strong>
+      </div>
+
+      <form id="login-form">
+        <label class="field"><span>Username</span>
+          <input type="text" id="username" required placeholder="Enter username">
+        </label>
+        <label class="field"><span>Password</span>
+          <input type="password" id="password" required placeholder="Enter password">
+        </label>
+        <button type="submit" id="submit-btn" class="btn primary"><span id="btn-text">Authorize &amp; Open Dashboard</span></button>
+      </form>
+
+    </div>
+  </main>
+
+  <footer class="site" id="footer-nav">
+    <div class="wrap"><span>&copy; 2026 BioChar-Guard System</span></div>
+  </footer>
+</body>
+</html>

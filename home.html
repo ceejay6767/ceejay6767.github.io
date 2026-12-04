@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BioChar-Guard \/ Home</title>
+  <link rel="icon" type="image/x-icon" href="pictures/icons8-plant-94.ico">
+  <link rel="stylesheet" href="home.css">
+</head>
+<body class="mainbod">
+
+  <header class="bar">
+    <div class="wrap">
+      <a href="#" class="brand"><span class="mark" aria-hidden="true"></span><span><strong>BioChar-Guard</strong></span></a>
+      <nav class="nav" aria-label="Main">
+        <a class="link" href="#crisis">The Crisis</a>
+        <a class="link" href="#solution">Our Solution</a>
+        <a class="link" href="#how-it-works">How It Works</a>
+        <a class="btn primary" href="login.html">Portal Login</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <p>Combatting the toxic legacy of illegal mining (Galamsey)</p>
+        <h1>Healing poisoned soil with organic biochar &amp; IoT intelligence</h1>
+        <p class="lede">Illegal mining strips topsoil, leaves behind heavy metals, and ruins farm yield. BioChar-Guard turns local agricultural waste into soil-neutralizing biochar while deployment-ready ESP32 sensors monitor real-time soil recovery on your phone.</p>
+        <div class="actions">
+          <a class="btn primary" href="#crisis">Explore soil threat</a>
+          <a class="btn" href="login.html">Access live telemetry</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="crisis" class="block">
+      <div class="wrap">
+        <h2>The impact of illegal mining</h2>
+        <p class="lead">Unregulated gold mining strips topsoil, creating hazardous wasteland unusable for agriculture.</p>
+        <div class="grid">
+          <div class="item">
+            <h3>Heavy Metal Poisoning</h3>
+            <p>Mercury and heavy chemicals used during extraction pollute subsoil layers, killing soil microbes(nitrosomonas &amp; azotobacter) and preventing crop root systems from taking water.</p>
+          </div>
+          <div class="item">
+            <h3>Critical Acidification</h3>
+            <p>Uncovered mine pits trigger severe chemical oxidation, driving soil pH down below 4.0. This makes the land too acidic for some crops like maize or cocoa.</p>
+          </div>
+          <div class="item">
+            <h3>Complete Nutrient Loss</h3>
+            <p>Heavy machinery strips away organic matter from the soil bed, depleting macronutrients vital for plant life.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="solution" class="block">
+      <div class="wrap split">
+        <div>
+          <h2>Recycling waste to restore productive farmlands</h2>
+          <p><strong>BioChar-Guard</strong> converts agricultural residues, like cocoa pods and coconut husks, into porous, alkaline biochar through controlled oxygen-limited burning.</p>
+          <p class="muted">Applied directly to damaged soil, biochar locks in moisture, neutralizes acidity, and absorbs heavy metals while embedded IoT stakes broadcast live soil health back to farmers.</p>
+          <ul class="points">
+            <li><strong>Sustainable Biochar Amendment</strong><span>Turns local agricultural waste into porous charcoal that binds toxic heavy metals and holds water.</span></li>
+            <li><strong>Real-Time Cloud Telemetry</strong><span>Solar-powered field stakes transmit soil pH and nutrient levels continuously to the online portal.</span></li>
+          </ul>
+        </div>
+
+        <div class="sim">
+          <div class="sim-head"><strong>Interactive Soil Response Sim</strong><span>University of Ghana sector 1</span></div>
+          <div class="seg fill" role="group" aria-label="Soil condition">
+            <button id="sim-before-btn" class="btn" type="button" aria-pressed="true">Degraded Mine Soil</button>
+            <button id="sim-after-btn" class="btn" type="button" aria-pressed="false">Biochar Ameliorated</button>
+          </div>
+          <div id="sim-display" class="sim-body" data-state="bad" aria-live="polite">
+            <div class="sim-top">
+              <span id="sim-status-tag" class="tag">Critical Mine Acidity</span>
+              <span id="sim-ph-val" class="sim-ph">3.8 pH</span>
+            </div>
+            <p id="sim-desc" class="sim-desc">Toxic heavy metals present. Soil is far too acidic for crops. Roots burn on contact.</p>
+            <div class="meter"><div class="meter-row"><span>Soil Moisture</span><span id="sim-n-val" class="meter-val">13%</span></div><div class="meter-track"><div id="sim-n-bar" class="meter-fill" style="width:20%"></div></div></div>
+            <div class="meter"><div class="meter-row"><span>Total Dissolved Solids(TDS)</span><span id="sim-p-val" class="meter-val">541ppm</span></div><div class="meter-track"><div id="sim-p-bar" class="meter-fill" style="width:15%"></div></div></div>
+            <div class="meter"><div class="meter-row"><span>Turbidity</span><span id="sim-k-val" class="meter-val">35 NTU</span></div><div class="meter-track"><div id="sim-k-bar" class="meter-fill" style="width:25%"></div></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="how-it-works" class="block">
+      <div class="wrap">
+        <h2>How BioChar-Guard operates</h2>
+        <p class="lead">Four integrated steps connecting organic recycling to live digital telemetry.</p>
+        <ol class="steps">
+          <li><h3>Waste Upcycling</h3><p>Used coconut shells and farm residues are collected from local coconut farms and otherfarmlands.</p></li>
+          <li><h3>Pyrolysis &amp; Application</h3><p>Biomass is heated in low-oxygen kilns into porous "biochar" and applied over degraded field zones.</p></li>
+          <li><h3>IoT Field Sensor</h3><p>Solar-powered ESP32 sensor measures soil moisture, turbidity, TDS and metal content directly from the field.</p></li>
+          <li><h3>Live Field Portal</h3><p>Data streams directly to the dashboard so researchers and farmers track recovery live.</p></li>
+        </ol>
+        <div class="cta">
+          <h3>Ready to inspect field sensors? <span class="woahh">^_^</span></h3>
+          <p>Log into the portal to review live sensor streams and remote sensor status controls.</p>
+          <a class="btn primary" href="login.html">Access Portal Dashboard</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site">
+    <div class="wrap">
+      <strong>BioChar-Guard Ghana</strong>
+      <span>&copy; 2026 BioChar-Guard Agricultural Intelligence. Engineered for Land Restoration.</span>
+    </div>
+  </footer>
+
+  <script>
+    (() => {
+      const $ = id => document.getElementById(id);
+      const beforeBtn = $('sim-before-btn'), afterBtn = $('sim-after-btn'), box = $('sim-display');
+      const SIM = {
+        before: {
+          state: 'bad', tag: 'Critical Mine Acidity', ph: '3.8 pH',
+          desc: 'Toxic heavy metals present. Soil is far too acidic for crops. Roots burn on contact.',
+          n: ['13%', 20], p: ['541ppm', 15], k: ['35NTU', 25]
+        },
+        after: {
+          state: 'good', tag: 'Soil Restored & Fertile', ph: '6.8 pH',
+          desc: 'Heavy metals immobilized by porous biochar matrix. Neutralized pH safe for planting maize, cassava, or plantain.',
+          n: ['63%', 80], p: ['24ppm', 70], k: ['3.1NTU', 90]
+        }
+      };
+      function show(key) {
+        const s = SIM[key];
+        box.dataset.state = s.state;
+        $('sim-status-tag').textContent = s.tag;
+        $('sim-ph-val').textContent = s.ph;
+        $('sim-desc').textContent = s.desc;
+        ['n', 'p', 'k'].forEach(k => {
+          $(`sim-${k}-val`).textContent = s[k][0];
+          $(`sim-${k}-bar`).style.width = s[k][1] + '%';
+        });
+        beforeBtn.setAttribute('aria-pressed', String(key === 'before'));
+        afterBtn.setAttribute('aria-pressed', String(key === 'after'));
+      }
+      beforeBtn.addEventListener('click', () => show('before'));
+      afterBtn.addEventListener('click', () => show('after'));
+
+      const loginOverlay = document.createElement('div');
+      loginOverlay.setAttribute('aria-hidden', 'true');
+      Object.assign(loginOverlay.style, {
+        position: 'fixed', inset: '0', zIndex: '9999',
+        background: 'rgba(120, 190, 120, 0.92)', /*4th parameter is bluRRRR!*/
+        opacity: '0', pointerEvents: 'none',
+        transition: 'opacity 420ms ease'
+      });
+      document.body.appendChild(loginOverlay);
+
+      document.querySelectorAll('a[href="login.html"]').forEach(link => {
+        link.addEventListener('click', event => {
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          loginOverlay.style.opacity = '1';
+          window.setTimeout(() => {
+            loginOverlay.style.opacity = '0';
+          }, 180);
+          window.setTimeout(() => {
+            window.location.href = link.href;
+          }, 400);
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

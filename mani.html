@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b7f5a">
+  <title>Control Room \/ BioChar-Guard</title>
+  <link rel="icon" type="image/x-icon" href="pictures/icons8-leaf-94.ico">
+  <link rel="stylesheet" href="home.css">
+  <style>
+    .ctl { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--rule); }
+    .ctl .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; padding-block: 12px; }
+    .ctl-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+    .ctl-group > .lbl { font-size: .875rem; font-weight: 600; color: var(--muted); }
+    .sect { margin-bottom: 28px; padding: 20px; background: var(--surface); border: 1px solid var(--rule); border-top: 3px solid var(--ink); }
+    .sect h2 { margin-bottom: 4px; }
+    .sect > .muted { margin-bottom: 14px; max-width: 70ch; }
+    .tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+    .in { width: 100%; min-width: 0; padding: 7px 9px; font: inherit; font-size: .9375rem; color: var(--ink); background: #fff; border: 1px solid #8b948d; border-radius: 3px; }
+    textarea.in { min-height: 84px; resize: vertical; }
+    td .in { min-width: 90px; }
+    .fields { display: grid; gap: 14px 20px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+    .fields label span { display: block; margin-bottom: 4px; font-size: .875rem; font-weight: 600; }
+    .fields .wide { grid-column: 1 / -1; }
+    .lim { margin-bottom: 18px; }
+    .lim h3 { margin: 0 0 8px; font-size: 1rem; }
+    .state { font-size: .875rem; font-weight: 600; color: var(--muted); }
+    .state[data-state="dirty"] { color: var(--watch); }
+    .state[data-state="saved"] { color: var(--ok); }
+    .state[data-state="error"] { color: var(--alert); }
+    .newest td, .newest th { background: var(--tint); }
+    iframe#preview { width: 100%; height: 760px; border: 1px solid var(--rule); background: #fff; }
+    details > summary { cursor: pointer; font-weight: 600; font-size: 1.125rem; }
+    @media (max-width: 480px) { .ctl { position: static; } }
+  </style>
+</head>
+<body>
+ 
+  <header class="bar">
+    <div class="wrap">
+      <span class="brand"><span class="mark" aria-hidden="true"></span><span><strong>BioChar-Guard</strong><small>Control room</small></span></span>
+      <nav class="nav" aria-label="Main">
+        <a href="dashboard.html" target="_blank" rel="noopener">Open dashboard</a>
+        <button id="logout-btn" class="btn" type="button">Log out</button>
+      </nav>
+    </div>
+  </header>
+ 
+  <div class="ctl">
+    <div class="wrap">
+      <div class="ctl-group">
+        <span class="lbl">Manual values</span>
+        <div class="seg" role="group" aria-label="Manual values">
+          <button id="man-on" class="btn" type="button" aria-pressed="true">On</button>
+          <button id="man-off" class="btn" type="button" aria-pressed="false">Off</button>
+        </div>
+        <span class="lbl">Sensor feed</span>
+        <div class="seg" role="group" aria-label="Sensor feed">
+          <button id="act-on" class="btn" type="button" aria-pressed="true">Active</button>
+          <button id="act-off" class="btn" type="button" aria-pressed="false">Paused</button>
+        </div>
+        <span class="lbl">Source when manual is off</span>
+        <div class="seg" role="group" aria-label="Data source when manual values are off">
+          <button id="src-live" class="btn" type="button" aria-pressed="false">Live</button>
+          <button id="src-sim" class="btn" type="button" aria-pressed="true">Simulated</button>
+        </div>
+      </div>
+      <div class="ctl-group">
+        <span id="sync-state" class="state" role="status" data-state="idle">Loading settings...</span>
+        <button id="discard-btn" class="btn" type="button">Discard changes</button>
+        <button id="push-btn" class="btn primary" type="button">Push to dashboard</button>
+      </div>
+    </div>
+  </div>
+ 
+  <main class="wrap page">
+    <p id="notice" class="notice" role="alert" hidden></p>
+    <p class="muted" style="margin-bottom:24px;max-width:75ch">Everything below is sent to the dashboard when you press <strong>Push to dashboard</strong>. The dashboard picks it up on its next check (every 15 seconds, or straight away if you press Refresh there). While manual values are on, the dashboard always labels its readings as set by an administrator, not sensor data.</p>
+ 
+    <section class="sect" aria-labelledby="h-readings">
+      <h2 id="h-readings">Readings and trend</h2>
+      <p class="muted">Each row is one point on the trend chart. The newest row is what the Current readings table shows. Leave a cell empty for "No data", or type text such as <em>abc</em> to see "Invalid reading".</p>
+      <div class="tools">
+        <button class="btn" type="button" data-preset="mine">Preset: degraded mine soil</button>
+        <button class="btn" type="button" data-preset="healthy">Preset: restored soil</button>
+        <button class="btn" type="button" data-preset="flat">Flatten to newest row</button>
+        <button class="btn" type="button" data-preset="wobble">Add small variation</button>
+        <button class="btn" type="button" data-preset="clear">Clear all (no data)</button>
+        <button class="btn" type="button" id="add-row">Add point</button>
+        <button class="btn" type="button" id="del-row">Remove oldest point</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead id="hist-head"></thead>
+          <tbody id="hist-body"></tbody>
+        </table>
+      </div>
+      <div class="fields" style="margin-top:16px">
+        <label><span>Seconds between points (time axis)</span><input class="in" id="spacing" type="number" min="1" step="1"></label>
+        <label><span>Age of newest reading, in seconds (over 300 shows "No recent readings")</span><input class="in" id="age" type="number" min="0" step="1"></label>
+      </div>
+    </section>
+ 
+    <section class="sect" aria-labelledby="h-status">
+      <h2 id="h-status">Status and expected range, per measurement</h2>
+      <p class="muted">Automatic works the status out from the limits further down. Choose a state to force what the Status column shows. The note replaces the status wording, and the expected text replaces the Expected column.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Measurement</th><th scope="col">Status</th><th scope="col">Status wording</th><th scope="col">Expected text</th></tr></thead>
+          <tbody id="status-body"></tbody>
+        </table>
+      </div>
+    </section>
+ 
+    <section class="sect" aria-labelledby="h-verdict">
+      <h2 id="h-verdict">Soil advice box</h2>
+      <p class="muted">Automatic writes the advice from the readings. Custom lets you write the title and text yourself.</p>
+      <div class="fields">
+        <label><span>Mode</span><select class="in" id="v-mode"><option value="auto">Automatic</option><option value="custom">Custom</option></select></label>
+        <label><span>Colour state</span><select class="in" id="v-state"><option value="ok">ok</option><option value="watch">watch</option><option value="alert">alert</option><option value="idle">idle</option></select></label>
+        <label class="wide"><span>Title</span><input class="in" id="v-title" type="text"></label>
+        <label class="wide"><span>Text</span><textarea class="in" id="v-text"></textarea></label>
+      </div>
+    </section>
+ 
+    <section class="sect" aria-labelledby="h-limits">
+      <h2 id="h-limits">Limits</h2>
+      <p class="muted">The thresholds the dashboard uses to decide In range, Watch and Alert. Empty fields keep the dashboard's own value.</p>
+      <div id="limits"></div>
+    </section>
+ 
+    <section class="sect" aria-labelledby="h-text">
+      <h2 id="h-text">Wording on the page</h2>
+      <p class="muted">Empty fields keep the dashboard's own wording.</p>
+      <div class="fields" id="text-fields"></div>
+    </section>
+ 
+    <section class="sect">
+      <details id="prev-details">
+        <summary>Live preview of the dashboard</summary>
+        <div class="tools"><button id="reload-prev" class="btn" type="button">Reload preview</button></div>
+        <iframe id="preview" title="Dashboard preview"></iframe>
+      </details>
+    </section>
+  </main>
+ 
+  <footer class="site"><div class="wrap"><span>BioChar-Guard Control Room v1.0</span></div></footer>
+ 
+  <script>
+  (() => {
+    'use strict';
+    if (localStorage.getItem('biochar_auth') !== 'true') { window.location.replace('login.html'); return; }
+ 
+    const BIN_ID = '6aa2922bffd5d16053f5eba8';
+    const API_KEY = '$2a$10$rRJGu72j4m4U/9qHRg7nLuoCZow2XWwXJesd9VN1tOKFU/h1XXy7q';
+    const BIN_URL = `https://api.jsonbin.io/v3/b/${BIN_ID}`;
+ 
+    const $ = id => document.getElementById(id);
+    const clone = o => JSON.parse(JSON.stringify(o));
+ 
+    const METRICS = [
+      { key: 'moisture', label: 'Soil moisture', unit: '%', dp: 1, base: 34 },
+      { key: 'tds', label: 'TDS', unit: 'ppm', dp: 0, base: 320 },
+      { key: 'turbidity', label: 'Turbidity', unit: 'NTU', dp: 1, base: 2.3 },
+      { key: 'metal', label: 'Metal detection', unit: 'mg/kg', dp: 0, base: 22 }
+    ];
+    const LIMIT_DEFAULTS = {
+      moisture: { alertLow: 10, watchLow: 20, watchHigh: 60, alertHigh: 80 },
+      tds: { watch: 500, alert: 2000 },
+      turbidity: { watch: 5, alert: 50 },
+      metal: { watch: 50, alert: 100 }
+    };
+    const LIMIT_LABELS = { alertLow: 'Alert below', watchLow: 'Watch below', watchHigh: 'Watch above', alertHigh: 'Alert above', watch: 'Watch above', alert: 'Alert above' };
+    const AUTO_EXPECTED = {
+      moisture: l => `${l.watchLow} to ${l.watchHigh} %`,
+      tds: l => `${l.watch} ppm or less`,
+      turbidity: l => `${l.watch} NTU or less`,
+      metal: l => `${l.watch} mg/kg or less`
+    };
+    const STATUS_CHOICES = [
+      ['auto', 'Automatic'], ['ok', 'In range'], ['watch', 'Watch'], ['alert', 'Alert'],
+      ['nodata', 'No data'], ['invalid', 'Invalid reading']
+    ];
+    const TEXT_FIELDS = [
+      ['station', 'Sensor name', 'Field sensor #01, Kyebi sector'],
+      ['heading', 'Page heading', 'Farm soil status'],
+      ['brandSub', 'Header subtitle', 'Soil restoration telemetry'],
+      ['updated', '"Last reading" line', 'Automatic: time of the newest reading'],
+      ['footer', 'Footer text', 'BioChar-Guard Agric System, 2026']
+    ];
+    const PRESETS = {
+      mine: { moisture: 13, tds: 541, turbidity: 35, metal: 140 },
+      healthy: { moisture: 42, tds: 240, turbidity: 2.5, metal: 18 }
+    };
+    const MIN_ROWS = 1, MAX_ROWS = 30;
+ 
+    const fmt = (v, dp) => Math.max(0, v).toFixed(dp);
+ 
+    function makeHistory(base, n, jitter) {
+      const rows = [];
+      for (let i = 0; i < n; i++) {
+        const row = {};
+        METRICS.forEach(m => {
+          const b = Number(base[m.key]);
+          if (!Number.isFinite(b)) { row[m.key] = ''; return; }
+          const v = i === n - 1 ? b : b * (1 + (Math.random() - 0.5) * 2 * jitter);
+          row[m.key] = fmt(v, m.dp);
+        });
+        rows.push(row);
+      }
+      return rows;
+    }
+ 
+    function defaultModel() {
+      const base = Object.fromEntries(METRICS.map(m => [m.key, m.base]));
+      return {
+        enabled: true, spacingSeconds: 15, ageSeconds: 0,
+        history: makeHistory(base, 12, 0.04),
+        limits: clone(LIMIT_DEFAULTS), expected: {}, status: {},
+        verdict: { mode: 'auto', state: 'ok', title: '', text: '' },
+        text: {}
+      };
+    }
+ 
+    function normalise(saved) {
+      const m = defaultModel();
+      if (!saved || typeof saved !== 'object') return m;
+      m.enabled = saved.enabled !== false;
+      m.spacingSeconds = Number(saved.spacingSeconds) || 15;
+      m.ageSeconds = Number(saved.ageSeconds) || 0;
+      if (Array.isArray(saved.history) && saved.history.length) {
+        m.history = saved.history.slice(-MAX_ROWS).map(r => {
+          const row = {};
+          METRICS.forEach(mt => { row[mt.key] = r && r[mt.key] !== undefined && r[mt.key] !== null ? String(r[mt.key]) : ''; });
+          return row;
+        });
+      }
+      for (const k of Object.keys(m.limits)) Object.assign(m.limits[k], (saved.limits && saved.limits[k]) || {});
+      m.expected = Object.assign({}, saved.expected);
+      m.status = Object.assign({}, saved.status);
+      m.verdict = Object.assign(m.verdict, saved.verdict);
+      m.text = Object.assign({}, saved.text);
+      return m;
+    }
+ 
+    let model = defaultModel();
+    let remote = { sensorActive: true, dataSource: 'simulated' };
+    let busy = false;
+ 
+    function setSync(state, text) { const s = $('sync-state'); s.dataset.state = state; s.textContent = text; }
+    function dirty() { setSync('dirty', 'Unsaved changes. Press Push to dashboard.'); }
+    function warn(text) { const n = $('notice'); n.textContent = text; n.hidden = !text; }
+    function describe(err) {
+      return err instanceof TypeError
+        ? 'the browser could not get a response from JSONBin. Check the internet connection and any ad blocker or network filter'
+        : err.message;
+    }
+    function setBusy(b) {
+      busy = b;
+      document.querySelectorAll('.ctl .btn').forEach(x => { x.disabled = b; });
+    }
+ 
+    async function readRecord() {
+      const res = await fetch(`${BIN_URL}/latest`, { headers: { 'X-Master-Key': API_KEY }, cache: 'no-store' });
+      if (!res.ok) throw new Error(`JSONBin responded ${res.status} while reading`);
+      return (await res.json()).record || {};
+    }
+    async function writeRecord(patch) {
+      const record = await readRecord();
+      const next = { ...record, ...patch };
+      const res = await fetch(BIN_URL, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Master-Key': API_KEY },
+        body: JSON.stringify(next)
+      });
+      if (!res.ok) throw new Error(`JSONBin responded ${res.status} while saving`);
+      return next;
+    }
+ 
+    function renderToggles() {
+      $('man-on').setAttribute('aria-pressed', String(model.enabled));
+      $('man-off').setAttribute('aria-pressed', String(!model.enabled));
+      $('act-on').setAttribute('aria-pressed', String(remote.sensorActive));
+      $('act-off').setAttribute('aria-pressed', String(!remote.sensorActive));
+      $('src-live').setAttribute('aria-pressed', String(remote.dataSource === 'live'));
+      $('src-sim').setAttribute('aria-pressed', String(remote.dataSource !== 'live'));
+    }
+ 
+    async function saveRemote(change) {
+      const before = { ...remote };
+      Object.assign(remote, change);
+      renderToggles(); warn(''); setBusy(true);
+      try {
+        await writeRecord(change);
+        setSync('saved', 'Switch saved.');
+      } catch (err) {
+        console.error(err);
+        Object.assign(remote, before); renderToggles();
+        warn(`The switch was not saved: ${describe(err)}.`);
+      } finally { setBusy(false); }
+    }
+ 
+    function renderHistory() {
+      $('hist-head').innerHTML = '';
+      const hr = document.createElement('tr');
+      const th0 = document.createElement('th'); th0.scope = 'col'; th0.textContent = 'Point';
+      hr.appendChild(th0);
+      METRICS.forEach(m => {
+        const th = document.createElement('th'); th.scope = 'col';
+        th.textContent = m.unit ? `${m.label} (${m.unit})` : m.label;
+        hr.appendChild(th);
+      });
+      $('hist-head').appendChild(hr);
+ 
+      const body = $('hist-body'); body.innerHTML = '';
+      const n = model.history.length;
+      model.history.forEach((row, i) => {
+        const tr = document.createElement('tr');
+        if (i === n - 1) tr.className = 'newest';
+        const th = document.createElement('th'); th.scope = 'row';
+        th.textContent = i === n - 1 ? 'Newest' : `${n - 1 - i} earlier`;
+        tr.appendChild(th);
+        METRICS.forEach(m => {
+          const td = document.createElement('td');
+          const inp = document.createElement('input');
+          inp.className = 'in'; inp.type = 'text'; inp.inputMode = 'decimal';
+          inp.value = row[m.key];
+          inp.setAttribute('aria-label', `${m.label}, ${th.textContent}`);
+          inp.addEventListener('input', () => { row[m.key] = inp.value.trim(); dirty(); });
+          td.appendChild(inp); tr.appendChild(td);
+        });
+        body.appendChild(tr);
+      });
+      $('spacing').value = model.spacingSeconds;
+      $('age').value = model.ageSeconds;
+    }
+ 
+    function applyPreset(name) {
+      const n = model.history.length;
+      const newest = model.history[n - 1] || {};
+      if (name === 'mine' || name === 'healthy') {
+        model.history = makeHistory(PRESETS[name], n, 0.05);
+      } else if (name === 'flat') {
+        model.history = model.history.map(() => ({ ...newest }));
+      } else if (name === 'wobble') {
+        const base = Object.fromEntries(METRICS.map(m => [m.key, newest[m.key] === '' ? NaN : Number(newest[m.key])]));
+        model.history = makeHistory(base, n, 0.04);
+        METRICS.forEach(m => { if (!Number.isFinite(base[m.key])) model.history[n - 1][m.key] = newest[m.key]; });
+      } else if (name === 'clear') {
+        model.history = model.history.map(() => Object.fromEntries(METRICS.map(m => [m.key, ''])));
+      }
+      renderHistory(); dirty();
+    }
+ 
+    function renderStatus() {
+      const body = $('status-body'); body.innerHTML = '';
+      METRICS.forEach(m => {
+        const st = model.status[m.key] || (model.status[m.key] = { state: 'auto', note: '' });
+        const tr = document.createElement('tr');
+        const th = document.createElement('th'); th.scope = 'row'; th.textContent = m.label; tr.appendChild(th);
+ 
+        const tdS = document.createElement('td');
+        const sel = document.createElement('select'); sel.className = 'in';
+        sel.setAttribute('aria-label', `Status for ${m.label}`);
+        STATUS_CHOICES.forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); });
+        sel.value = st.state || 'auto';
+        sel.addEventListener('change', () => { st.state = sel.value; dirty(); });
+        tdS.appendChild(sel); tr.appendChild(tdS);
+ 
+        const tdN = document.createElement('td');
+        const note = document.createElement('input'); note.className = 'in'; note.type = 'text';
+        note.placeholder = 'Automatic'; note.value = st.note || '';
+        note.setAttribute('aria-label', `Status wording for ${m.label}`);
+        note.addEventListener('input', () => { st.note = note.value; dirty(); });
+        tdN.appendChild(note); tr.appendChild(tdN);
+ 
+        const tdE = document.createElement('td');
+        const exp = document.createElement('input'); exp.className = 'in'; exp.type = 'text';
+        exp.placeholder = AUTO_EXPECTED[m.key](model.limits[m.key]);
+        exp.value = model.expected[m.key] || '';
+        exp.setAttribute('aria-label', `Expected text for ${m.label}`);
+        exp.addEventListener('input', () => { model.expected[m.key] = exp.value; dirty(); });
+        tdE.appendChild(exp); tr.appendChild(tdE);
+        body.appendChild(tr);
+      });
+    }
+ 
+    function renderLimits() {
+      const box = $('limits'); box.innerHTML = '';
+      METRICS.forEach(m => {
+        const wrap = document.createElement('div'); wrap.className = 'lim';
+        const h = document.createElement('h3'); h.textContent = m.unit ? `${m.label} (${m.unit})` : m.label; wrap.appendChild(h);
+        const grid = document.createElement('div'); grid.className = 'fields';
+        Object.keys(LIMIT_DEFAULTS[m.key]).forEach(p => {
+          const lab = document.createElement('label');
+          const sp = document.createElement('span'); sp.textContent = LIMIT_LABELS[p];
+          const inp = document.createElement('input'); inp.className = 'in'; inp.type = 'number'; inp.step = 'any';
+          inp.value = model.limits[m.key][p];
+          inp.placeholder = LIMIT_DEFAULTS[m.key][p];
+          inp.addEventListener('input', () => {
+            model.limits[m.key][p] = inp.value;
+            const ph = document.querySelector(`#status-body tr:nth-child(${METRICS.indexOf(m) + 1}) td:last-child input`);
+            if (ph) ph.placeholder = AUTO_EXPECTED[m.key](limitsWithFallback(m.key));
+            dirty();
+          });
+          lab.append(sp, inp); grid.appendChild(lab);
+        });
+        wrap.appendChild(grid); box.appendChild(wrap);
+      });
+    }
+    function limitsWithFallback(key) {
+      const out = {};
+      for (const p of Object.keys(LIMIT_DEFAULTS[key])) {
+        const v = model.limits[key][p];
+        out[p] = v === '' || v === null || v === undefined ? LIMIT_DEFAULTS[key][p] : v;
+      }
+      return out;
+    }
+ 
+    function renderVerdict() {
+      const v = model.verdict;
+      $('v-mode').value = v.mode; $('v-state').value = v.state; $('v-title').value = v.title; $('v-text').value = v.text;
+      syncVerdictEnabled();
+    }
+    function syncVerdictEnabled() {
+      const custom = model.verdict.mode === 'custom';
+      ['v-state', 'v-title', 'v-text'].forEach(id => { $(id).disabled = !custom; });
+    }
+ 
+    function renderText() {
+      const box = $('text-fields'); box.innerHTML = '';
+      TEXT_FIELDS.forEach(([key, label, ph]) => {
+        const lab = document.createElement('label');
+        const sp = document.createElement('span'); sp.textContent = label;
+        const inp = document.createElement('input'); inp.className = 'in'; inp.type = 'text';
+        inp.placeholder = ph; inp.value = model.text[key] || '';
+        inp.addEventListener('input', () => { model.text[key] = inp.value; dirty(); });
+        lab.append(sp, inp); box.appendChild(lab);
+      });
+    }
+ 
+    function renderAll() { renderToggles(); renderHistory(); renderStatus(); renderLimits(); renderVerdict(); renderText(); }
+ 
+    async function load() {
+      warn(''); setBusy(true); setSync('idle', 'Loading settings...');
+      try {
+        const rec = await readRecord();
+        remote.sensorActive = rec.sensorActive !== false;
+        remote.dataSource = rec.dataSource === 'live' ? 'live' : 'simulated';
+        model = normalise(rec.manual);
+        renderAll();
+        if (rec.manual) setSync('saved', 'Showing what the dashboard currently has.');
+        else { setSync('dirty', 'Nothing pushed yet. Press Push to dashboard.'); }
+      } catch (err) {
+        console.error(err);
+        model = defaultModel(); renderAll();
+        setSync('error', 'Could not load saved settings.');
+        warn(`Could not read the current settings: ${describe(err)}. The form shows defaults until it can sync.`);
+      } finally { setBusy(false); }
+    }
+ 
+    async function push() {
+      warn(''); setBusy(true); setSync('idle', 'Pushing...');
+      try {
+        const spec = clone(model);
+        spec.updatedAt = new Date().toISOString();
+        await writeRecord({ manual: spec });
+        setSync('saved', `Pushed at ${new Date().toLocaleTimeString()}. The dashboard updates on its next check.`);
+        if ($('prev-details').open) loadPreview();
+      } catch (err) {
+        console.error(err);
+        setSync('error', 'Not pushed.');
+        warn(`Nothing was sent to the dashboard: ${describe(err)}.`);
+      } finally { setBusy(false); }
+    }
+ 
+    function loadPreview() { $('preview').src = 'dashboard.html?t=' + Date.now(); }
+ 
+    $('man-on').addEventListener('click', () => { model.enabled = true; renderToggles(); dirty(); });
+    $('man-off').addEventListener('click', () => { model.enabled = false; renderToggles(); dirty(); });
+    $('act-on').addEventListener('click', () => { if (!remote.sensorActive) saveRemote({ sensorActive: true }); });
+    $('act-off').addEventListener('click', () => { if (remote.sensorActive) saveRemote({ sensorActive: false }); });
+    $('src-live').addEventListener('click', () => { if (remote.dataSource !== 'live') saveRemote({ dataSource: 'live' }); });
+    $('src-sim').addEventListener('click', () => { if (remote.dataSource !== 'simulated') saveRemote({ dataSource: 'simulated' }); });
+    $('push-btn').addEventListener('click', push);
+    $('discard-btn').addEventListener('click', load);
+ 
+    document.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => applyPreset(b.dataset.preset)));
+    $('add-row').addEventListener('click', () => {
+      if (model.history.length >= MAX_ROWS) return;
+      const newest = model.history[model.history.length - 1] || {};
+      model.history.push({ ...newest }); renderHistory(); dirty();
+    });
+    $('del-row').addEventListener('click', () => {
+      if (model.history.length <= MIN_ROWS) return;
+      model.history.shift(); renderHistory(); dirty();
+    });
+    $('spacing').addEventListener('input', e => { model.spacingSeconds = Number(e.target.value) || 15; dirty(); });
+    $('age').addEventListener('input', e => { model.ageSeconds = Math.max(0, Number(e.target.value) || 0); dirty(); });
+ 
+    $('v-mode').addEventListener('change', e => { model.verdict.mode = e.target.value; syncVerdictEnabled(); dirty(); });
+    $('v-state').addEventListener('change', e => { model.verdict.state = e.target.value; dirty(); });
+    $('v-title').addEventListener('input', e => { model.verdict.title = e.target.value; dirty(); });
+    $('v-text').addEventListener('input', e => { model.verdict.text = e.target.value; dirty(); });
+ 
+    $('prev-details').addEventListener('toggle', () => { if ($('prev-details').open && !$('preview').src) loadPreview(); });
+    $('reload-prev').addEventListener('click', loadPreview);
+ 
+    $('logout-btn').addEventListener('click', () => {
+      localStorage.removeItem('biochar_auth');
+      window.location.href = 'login.html';
+    });
+ 
+    renderAll();
+    load();
+  })();
+  </script>
+</body>
+</html>

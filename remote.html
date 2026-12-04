@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b7f5a">
+  <title> BioChar-Guard \/ Sensor Master Switch</title>
+  <link rel="icon" type="image/x-icon" href="pictures/icons8-leaf-94.ico">
+  <link rel="stylesheet" href="home.css">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Agrave+Pro:wght@100..700&display=swap" rel="stylesheet">
+</head>
+<body class="mainbod">
+
+  <header class="bar">
+    <div class="wrap">
+      <span class="brand"><span class="mark" aria-hidden="true"></span><span><strong>BioChar-Guard</strong><small>Mobile remote</small></span></span>
+    </div>
+  </header>
+
+  <main class="center">
+    <div class="panel">
+      <h1>Sensor Master Switch</h1>
+      <p class="muted">Remotely control live field telemetry streaming to your dashboard.</p>
+
+      <button id="toggle-btn" class="switch" type="button" data-active="true"><span id="btn-label">Sensor Feed is ACTIVE</span></button>
+      <p id="remote-status" class="muted" role="status" style="margin-top:12px"></p>
+
+      <h2>Data source</h2>
+      <div class="seg fill" role="group" aria-label="Data source">
+        <button id="src-live-btn" class="btn" type="button" aria-pressed="false">Live feed</button>
+        <button id="src-sim-btn" class="btn" type="button" aria-pressed="true">Simulated readings</button>
+      </div>
+      <p id="source-status" class="muted" role="status" style="margin-top:12px"></p>
+
+      <p id="remote-notice" class="notice" role="alert" hidden></p>
+    </div>
+  </main>
+
+  <footer class="site"><div class="wrap"><span>BioChar-Guard Mobile Remote v1.3</span></div></footer>
+
+  <script>
+    const BIN_ID = '6aa2922bffd5d16053f5eba8';
+    const API_KEY = '$2a$10$rRJGu72j4m4U/9qHRg7nLuoCZow2XWwXJesd9VN1tOKFU/h1XXy7q';
+    const BIN_URL = `https://api.jsonbin.io/v3/b/${BIN_ID}`;
+
+    const $ = id => document.getElementById(id);
+    const btn = $('toggle-btn'), btnLabel = $('btn-label');
+    const liveBtn = $('src-live-btn'), simBtn = $('src-sim-btn');
+    const statusLine = $('remote-status'), sourceLine = $('source-status'), notice = $('remote-notice');
+
+    const state = { sensorActive: true, dataSource: 'simulated' };
+
+    function render() {
+      btn.dataset.active = String(state.sensorActive);
+      btnLabel.textContent = state.sensorActive ? 'Sensor Feed is ACTIVE' : 'Sensor Feed is PAUSED';
+      statusLine.textContent = state.sensorActive
+        ? 'The dashboard is receiving data.'
+        : 'The dashboard data stream is switched off.';
+      liveBtn.setAttribute('aria-pressed', String(state.dataSource === 'live'));
+      simBtn.setAttribute('aria-pressed', String(state.dataSource === 'simulated'));
+      sourceLine.textContent = state.dataSource === 'live'
+        ? 'The dashboard shows readings from the live field sensor.'
+        : 'The dashboard shows simulated readings, not data from the field sensor.';
+    }
+
+    function describe(err) {
+      return err instanceof TypeError
+        ? 'the browser could not get a response from JSONBin. Check the internet connection, any ad blocker or network filter, and the Network tab in the browser tools'
+        : err.message;
+    }
+
+    function warn(text) {
+      notice.textContent = text;
+      notice.hidden = !text;
+    }
+
+    function setBusy(busy) {
+      [btn, liveBtn, simBtn].forEach(b => { b.disabled = busy; });
+    }
+
+    async function fetchCurrentStatus() {
+      try {
+        const res = await fetch(`${BIN_URL}/latest`, {
+          headers: { 'X-Master-Key': API_KEY },
+          cache: 'no-store'
+        });
+        if (!res.ok) throw new Error(`JSONBin responded ${res.status}`);
+        const { record } = await res.json();
+        state.sensorActive = Boolean(record.sensorActive);
+        state.dataSource = record.dataSource === 'live' ? 'live' : 'simulated';
+        render();
+        warn('');
+      } catch (err) {
+        console.error('Failed to sync remote status', err);
+        render();
+        warn(`Could not read the current settings: ${describe(err)}. The switches show defaults until they can sync.`);
+      }
+    }
+
+    async function save(change) {
+      Object.assign(state, change);
+      render();
+      warn('');
+      setBusy(true);
+      statusLine.textContent = 'Saving...';
+
+      try {
+        const cur = await fetch(`${BIN_URL}/latest`, { headers: { 'X-Master-Key': API_KEY }, cache: 'no-store' });
+        if (!cur.ok) throw new Error(`JSONBin responded ${cur.status}`);
+        const { record } = await cur.json();
+        const res = await fetch(BIN_URL, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Master-Key': API_KEY
+          },
+          body: JSON.stringify({ ...record, sensorActive: state.sensorActive, dataSource: state.dataSource })
+        });
+        if (!res.ok) throw new Error(`JSONBin responded ${res.status}`);
+        render();
+      } catch (err) {
+        console.error('Failed to save remote status', err);
+        render();
+        warn(`Switched on this page, but not saved: ${describe(err)}. The dashboard will not see this change.`);
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    btn.addEventListener('click', () => save({ sensorActive: !state.sensorActive }));
+    liveBtn.addEventListener('click', () => { if (state.dataSource !== 'live') save({ dataSource: 'live' }); });
+    simBtn.addEventListener('click', () => { if (state.dataSource !== 'simulated') save({ dataSource: 'simulated' }); });
+
+    render();
+    fetchCurrentStatus();
+  </script>
+</body>
+</html>
