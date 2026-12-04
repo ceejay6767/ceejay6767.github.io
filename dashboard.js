@@ -121,7 +121,7 @@ function applyStatusOverrides(results) {
     const o = over[r.metric.key];
     if (!o || !o.state || o.state === 'auto') return r;
     if (o.state === 'nodata' || o.state === 'invalid') return { metric: r.metric, state: o.state };
-    return { ...r, state: o.state, note: o.note || (r.state === o.state && r.note) || STATE_NOTES[o.state] || o.state };
+    return Object.assign({}, r, { state: o.state, note: o.note || (r.state === o.state && r.note) || STATE_NOTES[o.state] || o.state });
   });
 }
 
@@ -131,10 +131,10 @@ function readValue(feed, metric) {
   const value = Number(raw);
   if (!Number.isFinite(value)) return { state: 'invalid' };
   if (value < metric.valid[0] || value > metric.valid[1]) return { state: 'invalid' };
-  return { value, ...metric.assess(value) };
+  return Object.assign({ value }, metric.assess(value));
 }
 
-const evaluate = feed => METRICS.map(metric => ({ metric, ...readValue(feed, metric) }));
+const evaluate = feed => METRICS.map(metric => Object.assign({ metric }, readValue(feed, metric)));
 
 function describeAge(ms) {
   if (!Number.isFinite(ms)) return 'at an unknown time';
@@ -145,7 +145,8 @@ function describeAge(ms) {
 }
 
 function buildVerdict(results) {
-  const by = Object.fromEntries(results.map(r => [r.metric.key, r]));
+  const by = {};
+  results.forEach(r => { by[r.metric.key] = r; });
   const missing = results.filter(r => r.state === 'nodata' || r.state === 'invalid').map(r => r.metric.label);
   const watching = results.filter(r => r.state === 'watch');
   const gap = missing.length ? ` No usable reading from: ${missing.join(', ')}.` : '';
@@ -238,7 +239,7 @@ function showOffline(detail) {
   if (app.lastResults) paintTable(app.lastResults, false);
 }
 
-function ingest(feeds, simulated = false) {
+function ingest(feeds, simulated) {
   app.feeds = feeds;
   renderChart();
   if (!feeds.length) { showOffline('The data channel has no readings yet.'); return; }
@@ -252,7 +253,7 @@ function ingest(feeds, simulated = false) {
 
   if (!(age <= CONFIG.staleAfterMs)) {
     paintTable(results, false);
-    setSensor('stale', manual ? 'no recent data (values from field sensor)' : '');
+    setSensor('stale', manual ? 'no recent data (values set by an administrator)' : 'no recent data');
     setVerdict('idle', 'No recent readings',
       `The last reading arrived ${describeAge(age)}. The values shown come from that reading and may no longer be true.`);
     el.updated.textContent = 'Last reading is out of date.';
@@ -260,7 +261,7 @@ function ingest(feeds, simulated = false) {
   }
 
   paintTable(results, true);
-  setSensor(simulated ? 'demo' : 'live', manual ? 'showing values from field sensor.'
+  setSensor(simulated ? 'demo' : 'live', manual ? 'showing values set by an administrator, not sensor data'
     : simulated ? 'showing simulated readings, not live data' : 'reporting');
   const cv = manual && app.manual.verdict;
   setVerdict(...(cv && cv.mode === 'custom' ? [cv.state || 'idle', cv.title || '', cv.text || ''] : buildVerdict(results)));
@@ -272,10 +273,125 @@ function ingest(feeds, simulated = false) {
 const chartMetric = () => METRICS.find(m => m.key === app.chartKey);
 
 function initChart() {
-  if (typeof Chart === 'undefined') {
-    el.canvas.parentElement.textContent = 'The chart library could not be loaded. The readings above are not affected.';
+  if (typeof Chart !== 'undefined') {
+    try {
+      initChartJs();
+      return;
+    } catch (err) {
+      console.warn('Chart.js failed, drawing the chart without it:', err);
+      app.chart = null;
+    }
+  }
+  app.fallback = true;
+  el.canvas.style.display = 'block';
+  window.addEventListener('resize', drawFallbackChart);
+}
+
+function niceMax(v) {
+  const p = Math.pow(10, Math.floor(Math.log(v) / Math.LN10));
+  const n = v / p;
+  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
+}
+
+function drawFallbackChart() {
+  const canvas = el.canvas;
+  const holder = canvas.parentElement;
+  const ctx = canvas.getContext && canvas.getContext('2d');
+  if (!ctx) return;
+  const m = chartMetric();
+  const dpr = window.devicePixelRatio || 1;
+  const w = holder.clientWidth || 600;
+  const h = holder.clientHeight || 280;
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  canvas.style.width = w + 'px';
+  canvas.style.height = h + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  ctx.font = '13px Arial, Helvetica, sans-serif';
+
+  const pts = app.feeds.map(f => {
+    const r = readValue(f, m);
+    const d = new Date(f.created_at);
+    return {
+      v: r.value === undefined ? null : r.value,
+      label: Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    };
+  });
+  const vals = pts.filter(p => p.v !== null).map(p => p.v);
+  if (!vals.length) {
+    ctx.fillStyle = '#5a645e';
+    ctx.textAlign = 'center';
+    ctx.fillText('No readings to plot', w / 2, h / 2);
     return;
   }
+
+  const left = 56, right = 16, top = 28, bottom = 30;
+  const pw = w - left - right, ph = h - top - bottom;
+  const max = m.key === 'moisture' ? 100 : niceMax(Math.max.apply(null, vals.concat([1])));
+  const x = i => left + (pts.length === 1 ? pw / 2 : (i * pw) / (pts.length - 1));
+  const y = v => top + ph - (Math.min(v, max) / max) * ph;
+
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (let g = 0; g <= 4; g++) {
+    const gv = (max * g) / 4;
+    ctx.strokeStyle = '#dfe3dd';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(left, y(gv));
+    ctx.lineTo(w - right, y(gv));
+    ctx.stroke();
+    ctx.fillStyle = '#5a645e';
+    ctx.fillText(String(Math.round(gv * 10) / 10), left - 8, y(gv));
+  }
+  if (m.unit) {
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText(m.unit, 4, 0);
+  }
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  const every = Math.max(1, Math.ceil(pts.length / 6));
+  pts.forEach((p, i) => {
+    if (i % every === 0 || i === pts.length - 1) {
+      ctx.textAlign = i === pts.length - 1 ? 'right' : 'center';
+      ctx.fillText(p.label, x(i) + (i === pts.length - 1 ? 8 : 0), h - bottom + 8);
+    }
+  });
+
+  ctx.strokeStyle = '#0b7f5a';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  let pen = false;
+  pts.forEach((p, i) => {
+    if (p.v === null) { pen = false; return; }
+    if (pen) ctx.lineTo(x(i), y(p.v)); else ctx.moveTo(x(i), y(p.v));
+    pen = true;
+  });
+  ctx.stroke();
+
+  pts.forEach((p, i) => {
+    if (p.v === null) return;
+    ctx.beginPath();
+    ctx.arc(x(i), y(p.v), 4, 0, Math.PI * 2);
+    ctx.fillStyle = '#7fb23f';
+    ctx.fill();
+    ctx.strokeStyle = '#0b7f5a';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+
+  const lastIdx = pts.map(p => p.v !== null).lastIndexOf(true);
+  ctx.fillStyle = '#1c231f';
+  ctx.font = 'bold 14px Arial, Helvetica, sans-serif';
+  ctx.textAlign = lastIdx === pts.length - 1 ? 'right' : 'center';
+  ctx.textBaseline = 'bottom';
+  ctx.fillText(pts[lastIdx].v.toFixed(m.decimals) + (m.unit ? ' ' + m.unit : ''), x(lastIdx), y(pts[lastIdx].v) - 8);
+}
+
+function initChartJs() {
   Chart.defaults.color = '#5a645e';
   Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
 
@@ -317,7 +433,10 @@ function initChart() {
 function renderChart() {
   const m = chartMetric();
   el.chartTitle.textContent = `Trend: ${m.label}`;
-  if (!app.chart) return;
+  if (!app.chart) {
+    if (app.fallback) drawFallbackChart();
+    return;
+  }
 
   const y = app.chart.options.scales.y;
   y.beginAtZero = true;
@@ -355,30 +474,31 @@ function buildTabs() {
   });
 }
 
-async function readRemote() {
-  if (!CONFIG.remoteApiKey) return { active: true, source: null, manual: null };
-  try {
-    const res = await fetch(`https://api.jsonbin.io/v3/b/${CONFIG.remoteBinId}/latest`, {
-      headers: { 'X-Master-Key': CONFIG.remoteApiKey },
-      cache: 'no-store'
-    });
+function readRemote() {
+  const fallback = { active: true, source: null, manual: null };
+  if (!CONFIG.remoteApiKey) return Promise.resolve(fallback);
+  return fetch(`https://api.jsonbin.io/v3/b/${CONFIG.remoteBinId}/latest`, {
+    headers: { 'X-Master-Key': CONFIG.remoteApiKey },
+    cache: 'no-store'
+  }).then(res => {
     if (!res.ok) throw new Error(`JSONBin responded ${res.status}`);
-    const { record } = await res.json();
+    return res.json();
+  }).then(body => {
+    const record = body.record;
     return { active: Boolean(record.sensorActive), source: record.dataSource === 'live' ? 'live' : 'simulated', manual: record.manual || null };
-  } catch (err) {
+  }).catch(err => {
     console.warn('Remote switch check failed, treating the sensor as active:', err);
-    return { active: true, source: null, manual: null };
-  }
+    return fallback;
+  });
 }
 
-async function fetchFeeds() {
-  const url = new URL(`https://api.thingspeak.com/channels/${CONFIG.channelId}/feeds.json`);
-  url.searchParams.set('results', CONFIG.historyPoints);
-  if (CONFIG.readApiKey) url.searchParams.set('api_key', CONFIG.readApiKey);
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`ThingSpeak responded ${res.status}`);
-  const body = await res.json();
-  return Array.isArray(body.feeds) ? body.feeds : [];
+function fetchFeeds() {
+  let url = `https://api.thingspeak.com/channels/${CONFIG.channelId}/feeds.json?results=${encodeURIComponent(CONFIG.historyPoints)}`;
+  if (CONFIG.readApiKey) url += `&api_key=${encodeURIComponent(CONFIG.readApiKey)}`;
+  return fetch(url).then(res => {
+    if (!res.ok) throw new Error(`ThingSpeak responded ${res.status}`);
+    return res.json();
+  }).then(body => Array.isArray(body.feeds) ? body.feeds : []);
 }
 
 const SIM_MODELS = {
@@ -399,12 +519,13 @@ function simStep(at) {
   const prev = sim.last || {};
   const reading = {};
   sim.last = {};
-  for (const [field, m] of Object.entries(SIM_MODELS)) {
-    const from = prev[field] ?? m.mean;
+  Object.keys(SIM_MODELS).forEach(field => {
+    const m = SIM_MODELS[field];
+    const from = prev[field] === undefined || prev[field] === null ? m.mean : prev[field];
     const v = Math.min(m.max, Math.max(m.min, from + m.pull * (m.mean - from) + gauss() * m.noise));
     sim.last[field] = v;
     reading[field] = v.toFixed(m.dp);
-  }
+  });
   reading.field3 = Math.max(0.3, 2.3 + gauss() * 0.25 + sim.spike).toFixed(1);
   reading.created_at = new Date(at).toISOString();
   return reading;
@@ -424,17 +545,16 @@ function demoFeeds() {
   return sim.feeds.slice();
 }
 
-async function poll() {
-  if (app.busy) return;
+function poll() {
+  if (app.busy) return Promise.resolve();
   app.busy = true;
   el.refresh.disabled = true;
   el.refresh.textContent = 'Checking\u2026';
-  try {
-    const remote = await readRemote();
+  return readRemote().then(remote => {
     applyManual(remote.manual);
     if (!remote.active) {
       showPaused();
-      return;
+      return null;
     }
     const source = app.manual ? 'manual' : (remote.source || (CONFIG.demoMode ? 'simulated' : 'live'));
     if (app.source !== source) {
@@ -446,18 +566,21 @@ async function poll() {
     }
     if (source === 'manual') {
       ingest(manualFeeds(app.manual), 'manual');
-    } else {
-      const simulated = source === 'simulated';
-      ingest(simulated ? demoFeeds() : await fetchFeeds(), simulated);
+      return null;
     }
-  } catch (err) {
+    if (source === 'simulated') {
+      ingest(demoFeeds(), true);
+      return null;
+    }
+    return fetchFeeds().then(feeds => ingest(feeds, false));
+  }).catch(err => {
     console.warn('Telemetry unavailable:', err);
     showOffline('The dashboard could not reach the data service.');
-  } finally {
+  }).then(() => {
     app.busy = false;
     el.refresh.disabled = false;
     el.refresh.textContent = REFRESH_LABEL;
-  }
+  });
 }
 
 el.logout.addEventListener('click', () => {
