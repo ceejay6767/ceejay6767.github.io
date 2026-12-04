@@ -7,6 +7,28 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="icon" type="image/x-icon" href="pictures/icons8-leaf-94.ico">
   <link rel="stylesheet" href="home.css">
+  <script>
+    (function () {
+      var errs = [];
+      function show() {
+        if (!document.body || !errs.length) return;
+        var d = document.getElementById('js-errors');
+        if (!d) {
+          d = document.createElement('div');
+          d.id = 'js-errors';
+          d.setAttribute('role', 'alert');
+          d.style.cssText = 'padding:10px 16px;background:#f6e7e4;color:#7a2417;font:14px Arial,sans-serif;border-bottom:1px solid #a3301f';
+          document.body.insertBefore(d, document.body.firstChild);
+        }
+        d.textContent = 'Page error: ' + errs.join(' | ');
+      }
+      window.onerror = function (msg, src, line) {
+        errs.push(msg + ' (' + String(src || '').split('/').pop() + ':' + line + ')');
+        show();
+      };
+      document.addEventListener('DOMContentLoaded', show);
+    })();
+  </script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 
 </head>
@@ -54,7 +76,7 @@
       <div class="chart-head">
         <div>
           <h2 id="chart-title">Trend</h2>
-          <p class="muted">Most recent readings from the field sensor.</p>
+          <p class="muted">Most recent readings from the field sensor. Points are joined together by straight lines.</p>
         </div>
         <div id="chart-tabs" class="seg" role="group" aria-label="Choose measurement to plot"></div>
       </div>
